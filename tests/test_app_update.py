@@ -19,6 +19,7 @@ class H(http.server.BaseHTTPRequestHandler):
 srv = http.server.HTTPServer(("127.0.0.1", 0), H)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 app.API_BASE = f"http://127.0.0.1:{srv.server_port}"
+app.VERSION = "1.0.0"  # fixed, so the checks below hold whatever the real version is
 ev = []
 app.push = lambda e, d: ev.append((e, d))
 
