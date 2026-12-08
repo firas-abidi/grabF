@@ -1,9 +1,9 @@
 # Sites grabF can download from
 
-Generated from the engines grabF uses: **yt-dlp 2026.10.26** for video and audio, **gallery-dl 1.32.19** for photos, carousels and galleries. Sites change their pages all the time, so a site on this list can break until the engines catch up - press **update** in grabF when that happens.
+Generated from the engines grabF uses: **yt-dlp 2026.12.06** for video and audio, **gallery-dl 1.32.22** for photos, carousels and galleries. Sites change their pages all the time, so a site on this list can break until the engines catch up - press **update** in grabF when that happens.
 
-- **1182** video/audio sites (plus 106 currently marked broken in yt-dlp)
-- **136** photo/gallery sites
+- **1183** video/audio sites (plus 105 currently marked broken in yt-dlp)
+- **142** photo/gallery sites
 - Anything not listed here may still work: grabF also tries a site's plain page for an embedded video.
 
 grabF refuses adult content (anything marked 18+) and a set of sites that host leaked paid content, pirated material or unofficial scans. Those are not listed here, and the app won't download from them.
@@ -38,10 +38,11 @@ grabF refuses adult content (anything marked 18+) and a set of sites that host l
 | Flickr | photos and videos | ✓ | ✓ |  |
 | DeviantArt | art and galleries | – | ✓ |  |
 | ArtStation | artwork | – | ✓ |  |
+| Spotify | songs, albums and playlists (up to 100 songs), found on YouTube Music | grabF | – | ✓ |
 
 **Checked** = grabF read a real public post from that site during development (YouTube and Bluesky were also downloaded end to end). Unchecked rows are supported by the engines but weren't tried here. Login notes: Chrome, Edge and Brave lock their logins, so login-only posts need Firefox (see the app's 'signed in with').
 
-## Video and audio (1182 sites)
+## Video and audio (1183 sites)
 
 Name as yt-dlp knows it, with its description where it has one.
 
@@ -525,7 +526,7 @@ Name as yt-dlp knows it, with its description where it has one.
 - KTH
 - Ku6
 - KukuluLive
-- la7.it
+- la7play.it
 - laracasts
 - LastFM
 - LastFMPlaylist
@@ -769,7 +770,6 @@ Name as yt-dlp knows it, with its description where it has one.
 - PeerTube
 - peloton - Peloton Live
 - PerformGroup
-- periscope
 - PGATour
 - PhilharmonieDeParis - Philharmonie de Paris
 - phoenix.de
@@ -977,6 +977,7 @@ Name as yt-dlp knows it, with its description where it has one.
 - Streamable
 - StreamCZ
 - StreetVoice
+- Studyflix
 - stv
 - stvr - Slovak Television and Radio (formerly RTVS)
 - Subsplash
@@ -1175,6 +1176,7 @@ Name as yt-dlp knows it, with its description where it has one.
 - WeverseMediaTab
 - WeverseMoment
 - WeVidi
+- whowatch - ふわっち
 - Whyp
 - wikimedia.org
 - Wimbledon
@@ -1228,7 +1230,7 @@ Name as yt-dlp knows it, with its description where it has one.
 - zoom
 - Zype
 
-## Photos, carousels and galleries (136 sites)
+## Photos, carousels and galleries (142 sites)
 
 - 2ch - 2ch.org
 - 2chan - dec.2chan.net
@@ -1255,6 +1257,7 @@ Name as yt-dlp knows it, with its description where it has one.
 - booth - booth.pm
 - cara - cara.app
 - catbox - catbox.moe
+- cgcosplay - cgcosplay.org
 - cien - ci-en.net
 - civitai - civitai.com
 - comedywildlifephoto - comedywildlifephoto.com
@@ -1268,6 +1271,7 @@ Name as yt-dlp knows it, with its description where it has one.
 - facebook - facebook.com
 - fanbox - user.fanbox.cc
 - fantia - fantia.jp
+- fastpic - fastpic.org
 - febri - febri.jp
 - filester - filester.me
 - flickr - flickr.com
@@ -1325,6 +1329,7 @@ Name as yt-dlp knows it, with its description where it has one.
 - pixnet - user.pixnet.net
 - plurk - plurk.com
 - poipiku - poipiku.com
+- porngifpic - porngifpic.com
 - postimg - postimg.cc
 - postype - postype.com
 - reddit - reddit.com
@@ -1343,11 +1348,14 @@ Name as yt-dlp knows it, with its description where it has one.
 - telegraph - telegra.ph
 - tenor - tenor.com
 - tiktok - tiktok.com
+- tistory - user.tistory.com
+- topfaps - topfaps.com
 - toyhouse - toyhou.se
 - tumblr - tumblr.com
 - tumblrgallery - tumblrgallery.xyz
 - tungsten - tungsten.run
 - turboimagehost - turboimagehost.com
+- tw6 - tw6.jp
 - twitter - x.com
 - unsplash - unsplash.com
 - uploadir - uploadir.com
@@ -1367,8 +1375,8 @@ Name as yt-dlp knows it, with its description where it has one.
 - xfolio - xfolio.jp
 - zerochan - zerochan.net
 
-## Marked broken in yt-dlp right now (106)
+## Marked broken in yt-dlp right now (105)
 
 These have an extractor but yt-dlp itself flags them as not working at the moment.
 
-20min, 247sports, AdobeConnect, aol.com, bfi, BleacherReport, BleacherReportCMS, BR, BYUtv, CBS, cbssports, Cinemax, ClipRs, CloserToTruth, Clubic, ConanClassic, DHM, DigitallySpeaking, DTube, dw, Europa, fancode, Folketinget, Gazeta, GDCVault, GodTube, HotNewHipHop, JeuxVideo, KankaNews, Karaoketv, Katsomo, KelbyOne, KrasView, kuwo, Lcp, LcpPlay, Lecture2Go, Lenta, LiveJournal, Markiza, MarkizaPage, Motorsport, MTVUutisetArticle, MuenchenTV, MurrtubeUser, nba, NBCSports, NBCSportsStream, NBCSportsVPlayer, NDTV, Noz, NRLTV, OktoberfestTV, Playtvak, PlutoTV, podomatic, ProjectVeritas, R7, R7Article, radio.de, RadioJavan, RDS, RENTV, RENTVArticle, Restudy, Reuters, RockstarGames, RTBF, rtl2, RTS, Ruutu, Saitosan, sejm, SenalColombiaLive, SkylineWebcams, skynewsarabia, SportBox, t-online.de, Tagesschau, Tass, Teachable, teachertube, TeachingChannel, TeleMB, Telemundo, TeleTask, TFO, TheChosenGroup, ToypicsUser, TVN24, ukcolumn, Unity, Urort, Varzesh3, VGTV, vice, Viddler, Viqeo, voicy, Walla, WeiqiTV, whowatch, XMinus, YapFiles, Yappy, ZeeNews
+20min, 247sports, AdobeConnect, aol.com, bfi, BleacherReport, BleacherReportCMS, BR, BYUtv, CBS, cbssports, Cinemax, ClipRs, CloserToTruth, Clubic, ConanClassic, DHM, DigitallySpeaking, DTube, dw, Europa, fancode, Folketinget, Gazeta, GDCVault, GodTube, HotNewHipHop, JeuxVideo, KankaNews, Karaoketv, Katsomo, KelbyOne, KrasView, kuwo, Lcp, LcpPlay, Lecture2Go, Lenta, LiveJournal, Markiza, MarkizaPage, Motorsport, MTVUutisetArticle, MuenchenTV, MurrtubeUser, nba, NBCSports, NBCSportsStream, NBCSportsVPlayer, NDTV, Noz, NRLTV, OktoberfestTV, Playtvak, PlutoTV, podomatic, ProjectVeritas, R7, R7Article, radio.de, RadioJavan, RDS, RENTV, RENTVArticle, Restudy, Reuters, RockstarGames, RTBF, rtl2, RTS, Ruutu, Saitosan, sejm, SenalColombiaLive, SkylineWebcams, skynewsarabia, SportBox, t-online.de, Tagesschau, Tass, Teachable, teachertube, TeachingChannel, TeleMB, Telemundo, TeleTask, TFO, TheChosenGroup, ToypicsUser, TVN24, ukcolumn, Unity, Urort, Varzesh3, VGTV, vice, Viddler, Viqeo, voicy, Walla, WeiqiTV, XMinus, YapFiles, Yappy, ZeeNews

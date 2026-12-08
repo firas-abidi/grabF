@@ -119,6 +119,9 @@ for name, what, v, p in POPULAR:
     pp = "✓" if p and p in photos else "–"
     t = "✓" if (v in TESTED or p in TESTED) else ""
     lines.append(f"| {name} | {what} | {vv} | {pp} | {t} |")
+# Spotify goes through grabF itself, not the engines: its own audio is copy-protected, so each song is found on
+# YouTube Music and saved with Spotify's title, artist and cover
+lines.append("| Spotify | songs, albums and playlists (up to 100 songs), found on YouTube Music | grabF | – | ✓ |")
 
 lines += ["", "**Checked** = grabF read a real public post from that site during development (YouTube and Bluesky "
           "were also downloaded end to end). Unchecked rows are supported by the engines but weren't tried here. "

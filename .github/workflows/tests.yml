@@ -22,7 +22,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install the engines and the window library
-        run: python -m pip install "yt-dlp[default,curl-cffi]" gallery-dl pywebview
+        run: python -m pip install "yt-dlp[default,curl-cffi]" gallery-dl ytmusicapi pywebview
 
       - name: Run the offline tests
         run: python tests/run_tests.py

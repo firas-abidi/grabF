@@ -22,7 +22,7 @@ CACHE = STAGE / "cache"
 PY_VER = "3.11.9"  # last 3.11 release with an official embeddable build
 PY_URL = f"https://www.python.org/ftp/python/{PY_VER}/python-{PY_VER}-embed-amd64.zip"
 GETPIP_URL = "https://bootstrap.pypa.io/get-pip.py"
-PACKAGES = ["yt-dlp[default,curl-cffi]", "gallery-dl", "pywebview"]
+PACKAGES = ["yt-dlp[default,curl-cffi]", "gallery-dl", "ytmusicapi", "pywebview"]
 APP_FILES = ["app.py", "icon.ico", "SUPPORTED_SITES.md"]
 VERSION = re.search(r'^VERSION = "([\d.]+)"', (ROOT / "app.py").read_text(encoding="utf-8"), re.M).group(1)
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -106,7 +106,7 @@ def main():
 
     step("smoke test the private Python")
     run([py / "python.exe", "-c",
-         "import webview, yt_dlp, gallery_dl, curl_cffi, clr; print('engines ok', yt_dlp.version.__version__)"])
+         "import webview, yt_dlp, gallery_dl, ytmusicapi, curl_cffi, clr; print('engines ok', yt_dlp.version.__version__)"])
 
     step("installer")
     iscc = next((p for p in [Path(os.environ["LOCALAPPDATA"]) / "Programs/Inno Setup 6/ISCC.exe",

@@ -163,7 +163,7 @@ function showEmpty(loading, error, note, fix) {
   $("#hero").innerHTML = loading
     ? `<div class="lead skel"><div class="pic"></div><div><div class="kicker">&nbsp;</div><div class="title it waiting">Reading the link&hellip;</div></div></div>`
     : `<div class="empty"><h1>Paste a link<i>.</i></h1>
-       <p>Videos, songs and photo posts from YouTube, TikTok, Instagram, Pinterest, X, SoundCloud and about a thousand other sites. Paste one above and grabF reads it straight away.</p>
+       <p>Videos, songs and photo posts from YouTube, Spotify, TikTok, Instagram, Pinterest, X, SoundCloud and about a thousand other sites. Paste one above and grabF reads it straight away.</p>
        ${error ? `<div class="err">${esc(error)}${fixBtn(fix)}</div>` : ""}${note ? `<div class="hint">${esc(note)}</div>` : ""}</div>`;
 }
 
@@ -174,9 +174,14 @@ function render() {
   const qs = info.qualities, top = qs[0];
   const unit = info.videos ? "file" : "photo";
   const count = photos ? `${info.count} ${unit}${info.count === 1 ? "" : "s"}` : "";
-  const kicker = [info.site, info.by, isList ? `${info.count} videos` : photos ? count : dur(info.duration)].filter(Boolean);
+  const spotify = info.spotify, audioOnly = info.kind === "audio" || !!info.audio_only;
+  const listNoun = spotify ? "songs" : "videos";
+  const kicker = [info.site, info.by, isList ? `${info.count} ${listNoun}` : photos ? count : dur(info.duration)].filter(Boolean);
   let dek = "";
   if (photos) dek = info.videos ? `${info.count - info.videos} photos and ${info.videos} videos, at full resolution.` : `Saved at the original full resolution.`;
+  else if (spotify === "track") dek = `Found on YouTube Music: ${info.match.title} by ${info.match.artist} (${dur(info.match.secs)}). Saved with Spotify's title, artist and cover.`;
+  else if (spotify) dek = `${spotify === "album" ? "An album" : "A playlist"} of ${info.count} songs. Each one is found on YouTube Music and saved with Spotify's title, artist and cover.`
+    + (info.capped ? " Spotify only shares the first 100 songs of a playlist." : "");
   else if (isList) dek = `A playlist. Each video is saved at the quality you pick, or the best below it.`;
   else if (top) dek = `${qs.length} size${qs.length === 1 ? "" : "s"} on offer. The largest is ${top.label}${top.size ? `, about ${mb(top.size)}` : ""}.`;
   else if (info.kind === "audio") dek = info.audio?.kbps ? `Audio only. The source is ${info.audio.codec} at ${info.audio.kbps} kbps.` : `Audio only.`;
@@ -191,8 +196,8 @@ function render() {
     if (img) { img.addEventListener("load", () => img.classList.add("on")); img.addEventListener("error", () => img.remove()); }
   }
 
-  const mode = photos ? "images" : info.kind === "audio" ? "audio" : S.mode;
-  $("#tabs").style.display = photos || info.kind === "audio" ? "none" : "";
+  const mode = photos ? "images" : audioOnly ? "audio" : S.mode;
+  $("#tabs").style.display = photos || audioOnly ? "none" : "";
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
   $("#videoOpts").style.display = mode === "video" ? "" : "none";
   $("#audioOpts").style.display = mode === "audio" ? "" : "none";
@@ -289,7 +294,9 @@ function render() {
   }
 
   // audio
-  const secs = info.duration || 0;
+  // sizes follow the songs you ticked, not the whole album or playlist
+  const ticked = isList && listMode === "pick" ? (info.items || []).filter(it => picked.has(it.i)) : null;
+  const secs = ticked ? ticked.reduce((a, it) => a + (it.dur || 0), 0) : (info.duration || 0);
   const aSize = f => f === "original" ? info.audio?.size || (info.audio?.kbps && secs ? info.audio.kbps * 125 * secs : 0)
     : f === "mp3" ? +S.kbps * 125 * secs : (AUDIO_KBPS[f] || 0) * 125 * secs;
   if (AUDIO.some(a => a[3] && a[0] === S.afmt)) audioMore = true;
@@ -308,7 +315,7 @@ function render() {
   $("#listLine").style.display = !photos && (info.inList || isList) ? "" : "none";
   $("#oneOpt").style.display = info.inList ? "" : "none";  // a playlist-only link has no 'this video'
   document.querySelectorAll("[data-list]").forEach(c => c.classList.toggle("on", c.dataset.list === listMode));
-  $("#listCount").textContent = isList ? `${info.count} videos` : "";
+  $("#listCount").textContent = isList ? `${info.count} ${listNoun}` : "";
   const picking = isList && listMode === "pick";
   $("#pickBox").classList.toggle("on", picking);
   if (picking) {
@@ -350,7 +357,7 @@ function render() {
     + (S.sub_outline === false && SUBSTYLES[S.sub_style || "clean"]?.border !== 3 ? ", no outline" : "");
   else sum = `${eff ? lab(eff) : "best"}${eff && sz(eff) ? `, about ${mb(sz(eff) * part)}` : ""}, ${C ? "plays everywhere" : "best quality file"}`
     + (mode === "video" && lang ? `, ${isAuto ? "auto-captions" : "subtitles"} ${sm === "file" ? "as a .srt file" : "inside"}` : "");
-  if (isList) sum += picking ? `, ${picked.size} of ${info.count} videos` : `, ${info.count} videos`;
+  if (isList) sum += picking ? `, ${picked.size} of ${info.count} ${listNoun}` : `, ${info.count} ${listNoun}`;
   if (cr.range) sum += `, ${dur(cr.range[0])}–${dur(cr.range[1])} only`;
   $("#goNote").textContent = sum;
 }
@@ -371,7 +378,7 @@ function startDownload(again) {
   const id = "j" + Date.now().toString(36) + (jobSeq++);
   const job = again || {
     title: info.title, label: $("#goNote").textContent,
-    req: { url, mode: info.kind === "images" ? "images" : info.kind === "audio" ? "audio" : S.mode,
+    req: { url, mode: info.kind === "images" ? "images" : (info.kind === "audio" || info.audio_only) ? "audio" : S.mode,
            count: picking ? picked.size : info.count, items: picking ? [...picked] : null,
            quality: S.quality, compat: !!S.compat, afmt: S.afmt, kbps: +S.kbps,
            subs: S.mode === "video" ? $("#subs").value : "", playlist: playlist || info.kind === "playlist",

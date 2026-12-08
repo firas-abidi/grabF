@@ -37,6 +37,7 @@ windows will probably show "Windows protected your PC" the first time. that's on
 - every quality the site has, with the real file size next to each one
 - a "plays everywhere" option if you need an mp4 that opens on any phone or editor
 - audio as mp3, wav (good for editing), m4a, flac or the original file
+- spotify songs, albums and playlists: spotify's own audio is copy-protected, so grabF finds each song on youtube music and saves it with spotify's title, artist and cover
 - instagram/pinterest/other socials photo posts and carousels in full size
 - whole playlists, or certain videos from a playlist
 - subtitles inside the video or as a separate file too, not just burned in
@@ -48,7 +49,7 @@ most links work without logging in. instagram photo posts don't, instagram just 
 
 ## privacy
 
-grabF doesn't collect anything. no tracking, no analytics, no account. it only talks to the site you're downloading from (including the servers that site uses for its thumbnails and video files, like i.ytimg.com for youtube), to github to check for a new version, and to python's package site to update its download engines once a week. it only reads your clipboard when you press paste.
+grabF doesn't collect anything. no tracking, no analytics, no account. it only talks to the site you're downloading from (including the servers that site uses for its thumbnails and video files, like i.ytimg.com for youtube; for a spotify link that's spotify and youtube music), to github to check for a new version, and to python's package site to update its download engines once a week. it only reads your clipboard when you press paste.
 
 ## what it won't download
 
@@ -67,7 +68,7 @@ full list of sites: [SUPPORTED_SITES.md](SUPPORTED_SITES.md)
 you need python 3.11+, ffmpeg and deno.
 
 ```
-pip install "yt-dlp[default,curl-cffi]" gallery-dl pywebview
+pip install "yt-dlp[default,curl-cffi]" gallery-dl ytmusicapi pywebview
 python app.py
 ```
 

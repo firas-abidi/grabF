@@ -57,7 +57,7 @@ def open_with_system(path) -> None:
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-VERSION = "1.0.1"
+VERSION = "1.1.0"
 # the GitHub repo whose releases are checked for a newer grabF ("" = no check at all)
 UPDATE_REPO = "firas-abidi/grabF"
 API_BASE = "https://api.github.com"
@@ -455,7 +455,9 @@ def clean_error(e: Exception) -> str:
                 return plain
     msg = full.replace("ERROR: ", "").split("\n")[0]
     # the engine's 'please report this issue on github ... yt-dlp -U' tail means nothing to a grabF user
-    msg = re.split(r";?\s*please report this issue", msg, maxsplit=1, flags=re.I)[0].rstrip(" ;.")
+    cut = re.split(r";?\s*please report this issue", msg, maxsplit=1, flags=re.I)
+    if len(cut) > 1:
+        msg = cut[0].rstrip(" ;.")
     if "]" in msg[:40]:
         msg = msg.split("]", 1)[-1].split(":", 1)[-1].strip() or msg
     return msg
@@ -618,12 +620,135 @@ ADULT_MSG = "This is marked 18+, and grabF doesn't download adult content."
 POPULAR = {"youtube.com", "youtu.be", "tiktok.com", "instagram.com", "x.com", "twitter.com", "facebook.com",
            "fb.watch", "pinterest.com", "pin.it", "reddit.com", "redd.it", "bsky.app", "soundcloud.com",
            "vimeo.com", "dailymotion.com", "twitch.tv", "tumblr.com", "imgur.com", "bandcamp.com", "linkedin.com",
-           "snapchat.com", "9gag.com", "bilibili.com", "rumble.com", "kick.com", "vk.com", "flickr.com"}
+           "snapchat.com", "9gag.com", "bilibili.com", "rumble.com", "kick.com", "vk.com", "flickr.com", "spotify.com"}
 
 
 def popular(url: str) -> bool:
     parts = (urlsplit(url).hostname or "").lower().split(".")
     return any(".".join(parts[i:]) in POPULAR for i in range(len(parts) - 1))
+
+
+# --- spotify: songs, albums and playlists ---
+# Spotify's own audio is copy-protected, so grabF never touches it. It reads the song details from Spotify's public
+# embed player (the one websites put on their pages: no key, no account), finds the same song in YouTube Music's
+# catalog of album audio, downloads that, and tags the file with Spotify's title, artist, album and cover.
+SPOTIFY_LINK = re.compile(r"^https?://open\.spotify\.com/(?:intl-[a-z]{2}(?:-[a-z]{2})?/)?(track|album|playlist)/([A-Za-z0-9]{22})")
+SPOTIFY_NOT_FOUND = "This song isn't in YouTube Music's catalog, so grabF has nothing to download for it."
+# words that mean a different recording, unless Spotify's own title has them too
+OTHER_VERSION = ("live", "remix", "re-recorded", "rerecorded", "re-record", "sped up", "slowed", "karaoke", "instrumental",
+                 "cover", "acoustic", "nightcore", "8d", "reverb", "extended", "edit", "demo")
+
+
+def spotify_link(url: str) -> tuple[str, str] | None:
+    m = SPOTIFY_LINK.match(url or "")
+    return (m.group(1), m.group(2)) if m else None
+
+
+def spotify_entity(kind: str, sid: str) -> dict:
+    """The details Spotify's embed player shows for a track, album or playlist."""
+    import urllib.request
+    req = urllib.request.Request(f"https://open.spotify.com/embed/{kind}/{sid}", headers={
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+        "Accept-Language": "en"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        page = r.read(3_000_000).decode("utf-8", "replace")
+    m = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', page, re.S)
+    try:
+        entity = json.loads(m.group(1))["props"]["pageProps"]["state"]["data"]["entity"]
+    except (AttributeError, KeyError, TypeError, ValueError):
+        raise RuntimeError("Spotify didn't share this one. It may be private, removed or not available in your country.")
+    if not isinstance(entity, dict) or not entity.get("name"):
+        raise RuntimeError("Spotify didn't share this one. It may be private, removed or not available in your country.")
+    return entity
+
+
+def spotify_cover(entity: dict) -> str:
+    images = ((entity.get("visualIdentity") or {}).get("image") or []) + ((entity.get("coverArt") or {}).get("sources") or [])
+    images = [i for i in images if str(i.get("url", "")).startswith("https://")]
+    return max(images, key=lambda i: i.get("maxWidth") or i.get("width") or 0)["url"] if images else ""
+
+
+def spotify_tracks(kind: str, entity: dict) -> list[dict]:
+    """[{i, title, artists, secs}] in Spotify's order (i = position, 1 = first)."""
+    if kind == "track":
+        artists = [a.get("name", "") for a in entity.get("artists") or [] if a.get("name")]
+        return [{"i": 1, "title": entity["name"], "artists": artists or ["unknown artist"],
+                 "secs": round((entity.get("duration") or 0) / 1000)}]
+    out = []
+    for n, t in enumerate(entity.get("trackList") or [], 1):
+        if not t.get("title"):
+            continue
+        artists = [a.strip() for a in str(t.get("subtitle") or "").replace("\xa0", " ").split(",") if a.strip()]
+        out.append({"i": n, "title": t["title"], "artists": artists or ["unknown artist"],
+                    "secs": round((t.get("duration") or 0) / 1000)})
+    return out[:1000]
+
+
+def _words(text: str) -> set[str]:
+    text = re.sub(r"\s-\s.*remaster.*$", "", text.lower())  # 'Song - 2024 Remaster' -> 'song'
+    return set(re.findall(r"[a-z0-9]+|[^\x00-\x7f]", text))
+
+
+def _alike(a: str, b: str) -> float:
+    """0..100: how much two titles or names share, ignoring order, case and bracketed extras on either side."""
+    wa, wb = _words(re.sub(r"[\(\[].*?[\)\]]", "", a)), _words(re.sub(r"[\(\[].*?[\)\]]", "", b))
+    if not wa or not wb:
+        return 0.0
+    return 100 * len(wa & wb) / min(len(wa), len(wb))
+
+
+_ytm = None
+_ytm_lock = threading.Lock()
+
+
+def youtube_music_match(title: str, artists: list[str], secs: int) -> dict | None:
+    """The song in YouTube Music's catalog that is the same recording: same title and artist, about the same length,
+    and not a live / remix / re-recorded version unless Spotify's title says so. None when nothing fits."""
+    global _ytm
+    with _ytm_lock:  # one shared client; its session isn't meant for several threads at once
+        if _ytm is None:
+            from ytmusicapi import YTMusic
+            _ytm = YTMusic()
+        query = f"{artists[0]} {re.sub(r' - .*$', '', title)}"
+        results = _ytm.search(query, filter="songs", limit=10)
+    best, best_score = None, 0.0
+    for r in results[:10]:
+        rsecs = r.get("duration_seconds") or 0
+        if not r.get("videoId") or not rsecs:
+            continue
+        rtitle = r.get("title") or ""
+        score = 0.5 * _alike(title, rtitle)
+        score += 0.3 * max((_alike(a, x.get("name", "")) for a in artists for x in r.get("artists") or []), default=0)
+        score += 0.2 * max(0, 100 - abs(rsecs - secs) * 10) if secs else 10
+        extra = [w for w in OTHER_VERSION if w in rtitle.lower() and w not in title.lower() and w.split()[0] in _words(rtitle)]
+        score -= 25 * len(extra)
+        if score > best_score:
+            best, best_score = r, score
+    if not best or best_score < 70 or (secs and abs(best["duration_seconds"] - secs) > 7):
+        return None
+    return {"url": f"https://music.youtube.com/watch?v={best['videoId']}", "title": best.get("title") or "",
+            "artist": ", ".join(a.get("name", "") for a in best.get("artists") or []), "secs": best["duration_seconds"]}
+
+
+def spotify_summary(kind: str, entity: dict) -> dict:
+    tracks = spotify_tracks(kind, entity)
+    if not tracks:
+        raise RuntimeError("This Spotify link has no songs grabF can read.")
+    cover = spotify_cover(entity)
+    if kind == "track":
+        t = tracks[0]
+        match = youtube_music_match(t["title"], t["artists"], t["secs"])
+        if not match:
+            raise RuntimeError(SPOTIFY_NOT_FOUND)
+        return {"kind": "audio", "title": t["title"], "by": ", ".join(t["artists"]), "site": "spotify",
+                "duration": t["secs"], "thumb": cover, "qualities": [], "subs": [], "audio": None,
+                "spotify": "track", "match": match}
+    owner = entity.get("subtitle") or ""
+    return {"kind": "playlist", "audio_only": True, "spotify": kind, "title": entity["name"], "by": owner,
+            "site": "spotify", "count": len(tracks), "thumb": cover, "qualities": [], "subs": [], "audio": None,
+            "duration": sum(t["secs"] for t in tracks),
+            "capped": kind == "playlist" and len(entity.get("trackList") or []) >= 100,  # the embed stops at 100
+            "items": [{"i": t["i"], "title": f"{', '.join(t['artists'])} - {t['title']}", "dur": t["secs"]} for t in tracks]}
 
 
 def refused(url: str) -> str:
@@ -986,7 +1111,28 @@ def finish(jid: str, files: list[str], req: dict, title: str = "", skipped: int 
                      "name": name, "mode": req["mode"], "when": int(time.time())})
     except Exception:
         pass
+    bump_folders(files)
     notify("Downloaded", title)
+
+
+def bump_folders(files: list[str]) -> None:
+    """Give every folder between a new file and the 'saving to' folder (included) the current time, so grabF's
+    folder moves to the top of Downloads when it's sorted by date. Windows only updates a folder's date when
+    something is added directly inside it, so a new file in grabF\\videos would otherwise leave grabF looking old."""
+    try:
+        base = Path(load_settings()["out"]).resolve()
+        folders = set()
+        for f in files:
+            p = Path(f).resolve().parent
+            while p != base and base in p.parents:
+                folders.add(p)
+                p = p.parent
+            if p == base:
+                folders.add(base)
+        for folder in folders:
+            os.utime(folder)
+    except OSError:
+        pass  # a date that couldn't be updated is cosmetic, never worth failing a finished download
 
 
 def move_into(folder: Path, files: list[str], base: str) -> list[str]:
@@ -1349,6 +1495,110 @@ class Job:
             JOBS.pop(self.id, None)
 
 
+class SpotifyJob(Job):
+    """A Spotify song, album or playlist: each song is found on YouTube Music, downloaded through the normal audio
+    pipeline (formats, progress, cancel, cleanup), and tagged with Spotify's title, artist, album and cover.
+    A song that can't be found or fails is skipped and counted; the rest still download."""
+
+    def run(self) -> None:
+        push("progress", {"id": self.id, "stage": "waiting for a free slot", "pct": None})
+        SLOTS.acquire()
+        self.thread = threading.get_ident()
+        files, skipped, title = [], 0, ""
+        try:
+            track_ffmpeg()
+            kind, sid = spotify_link(self.req["url"])
+            push("progress", {"id": self.id, "stage": "reading spotify", "pct": None})
+            entity = spotify_entity(kind, sid)
+            tracks = spotify_tracks(kind, entity)
+            if self.req.get("items"):
+                tracks = [t for t in tracks if t["i"] in set(self.req["items"])]
+            title = entity["name"] if kind != "track" else f"{', '.join(tracks[0]['artists'])} - {tracks[0]['title']}"
+            album = entity["name"] if kind == "album" else ""
+            cover = spotify_cover(entity)
+            year = str((entity.get("releaseDate") or {}).get("isoString") or "")[:10].replace("-", "")
+            if kind != "track":  # an album or playlist gets its own folder, songs numbered in Spotify's order
+                self.cfg = {**self.cfg, "out": str(Path(self.cfg["out"]) / safe_name(entity["name"], 80))}
+            Path(self.cfg["out"]).mkdir(parents=True, exist_ok=True)
+            for n, t in enumerate(tracks, 1):
+                if self.cancelled:
+                    raise yt_dlp.utils.DownloadCancelled()
+                label = f"{', '.join(t['artists'])} - {t['title']}"
+                of = len(tracks) if len(tracks) > 1 else None
+                push("progress", {"id": self.id, "stage": "finding it on youtube music", "pct": None,
+                                  "item": n if of else None, "of": of, "title": label if of else None})
+                try:
+                    match = youtube_music_match(t["title"], t["artists"], t["secs"])
+                    if not match:
+                        raise RuntimeError(SPOTIFY_NOT_FOUND)
+                    name = f"{t['i']:02d} - {label}" if kind != "track" else label
+                    files += self.one_song(match["url"], safe_name(name), t, album, cover, year, n, of)
+                    self.base = self.current = None  # finished: its files are kept whatever happens next
+                except yt_dlp.utils.DownloadCancelled:
+                    raise
+                except Exception as e:
+                    if kind == "track" or self.cancelled:
+                        raise
+                    self.cleanup()  # remove what this one song left half-done, then carry on with the next
+                    self.base = self.current = None
+                    skipped += 1
+                    log_error(self.req, e)
+            if self.cancelled:
+                raise yt_dlp.utils.DownloadCancelled()
+            finish(self.id, files, self.req, title, skipped)
+        except yt_dlp.utils.DownloadCancelled:
+            self.cleanup()
+            self.report("cancelled")
+        except Exception as e:
+            self.cleanup()
+            if self.cancelled:
+                self.report("cancelled")
+            else:
+                if not isinstance(e, (yt_dlp.utils.DownloadError, RuntimeError)):
+                    log_error(self.req, e)
+                self.report(clean_error(e))
+        finally:
+            if self.base:
+                release_base(Path(self.cfg["out"]), self.base)
+            with _procs_lock:
+                _procs.pop(self.thread, None)
+            SLOTS.release()
+            JOBS.pop(self.id, None)
+
+    def one_song(self, url: str, name: str, t: dict, album: str, cover: str, year: str, n: int, of: int | None) -> list[str]:
+        """Download one matched song into self.cfg['out'] as 'name.ext', tagged with Spotify's details."""
+        out = Path(self.cfg["out"])
+        base = self.base = reserve_base(out, name)
+        try:
+            with yt_dlp.YoutubeDL({**self.opts(), "noplaylist": True}) as ydl:
+                ydl.params["outtmpl"] = {**ydl.params["outtmpl"], "default": base.replace("%", "%%") + ".%(ext)s"}
+                info = ydl.extract_info(url, download=False)
+                if self.cancelled:
+                    raise yt_dlp.utils.DownloadCancelled()
+                # the file's tags and cover come from Spotify, not from the YouTube upload
+                info.update(title=t["title"], track=t["title"], artist=", ".join(t["artists"]),
+                            album_artist=t["artists"][0], album=album or None,
+                            playlist_index=n if of else None, n_entries=of,
+                            description=None, comment=None, purl=None, webpage_url_basename=None)
+                if album:
+                    info["track_number"] = t["i"]
+                # the date tag is the release date from Spotify; YouTube's upload date would be wrong (a 1987 song
+                # uploaded in 2021), so with no Spotify date the file simply gets none
+                info["release_date"] = info["upload_date"] = year or None
+                info["release_year"] = int(year[:4]) if year else None
+                if cover:
+                    info["thumbnails"] = [{"url": cover, "id": "spotify"}]
+                    info["thumbnail"] = cover
+                info = ydl.process_ie_result(info, download=True)
+            got = [f["filepath"] for f in info.get("requested_downloads") or []
+                   if f.get("filepath") and Path(f["filepath"]).is_file()]
+            if not got:
+                raise RuntimeError("nothing downloaded")
+            return got
+        finally:
+            release_base(out, base)  # the name stays in self.base until the song is done, for cleanup
+
+
 JOBS: dict[str, Job] = {}
 # small files that come along with a video; their progress isn't the video's
 SIDE_FILES = {"srt", "vtt", "ass", "ssa", "ttml", "json3", "srv1", "srv2", "srv3", "lrc", "json",
@@ -1622,6 +1872,12 @@ class Api:
         reason = refused(url)
         if reason:
             return {"ok": False, "error": reason}  # checked before anything is fetched
+        spotify = spotify_link(url)
+        if spotify:  # no login is ever involved: both Spotify's embed page and YouTube Music's catalog are public
+            try:
+                return {"ok": True, "info": spotify_summary(spotify[0], spotify_entity(*spotify))}
+            except Exception as e:
+                return {"ok": False, "error": clean_error(e)}
         browser = load_settings()["cookies"]
 
         # 1. always try as an anonymous visitor first - your login is never sent if it isn't needed.
@@ -1721,7 +1977,10 @@ class Api:
         if refused(req["url"]):
             push("failed", {"id": jid, "error": BLOCK_MSG})
             return
-        cls = GalleryJob if req["mode"] == "images" else Job
+        if spotify_link(req["url"]):
+            req["mode"], cls = "audio", SpotifyJob  # always audio; the songs come from YouTube Music
+        else:
+            cls = GalleryJob if req["mode"] == "images" else Job
         cfg = load_settings()
         cfg["out"] = str(Path(cfg["out"]) / KIND_FOLDERS[req["mode"]])  # downloads/grabF/videos, /audio, /photos
         if not req["login"]:
@@ -1918,7 +2177,7 @@ def check_app_update() -> None:
 
 
 # --- keeping the engines fresh ---
-ENGINES = ["yt-dlp[default,curl-cffi]", "gallery-dl"]
+ENGINES = ["yt-dlp[default,curl-cffi]", "gallery-dl", "ytmusicapi"]  # ytmusicapi: finding Spotify songs on YouTube Music
 UPDATE_EVERY = 7 * 86400
 _updating = threading.Lock()
 
